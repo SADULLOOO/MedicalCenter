@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import errors
 from app.core.deps import Pagination, pagination
 from app.core.geo import validate_tj_coordinates
 from app.db.session import get_db
@@ -54,6 +55,15 @@ async def nearest(
         NearestHospitalOut(**HospitalOut.model_validate(h).model_dump(), distance_km=km)
         for h, km in results
     ]
+
+
+@router.get("/hospitals/{hospital_id}", response_model=HospitalOut)
+async def hospital_detail(hospital_id: int, db: AsyncSession = Depends(get_db)) -> HospitalOut:
+    """One approved hospital (public profile page)."""
+    hospital = await db.get(Hospital, hospital_id)
+    if hospital is None or hospital.status != HospitalStatus.approved:
+        raise errors.not_found("Hospital")
+    return HospitalOut.model_validate(hospital)
 
 
 @router.get("/hospitals/{hospital_id}/rating")
