@@ -13,8 +13,10 @@ from app.db.session import get_db
 from app.models import Doctor, Hospital, HospitalStatus
 from app.schemas.common import Page
 from app.schemas.hospital import DoctorSearchOut, HospitalOut, NearestHospitalOut
+from app.schemas.review import ReviewOut
 from app.services.doctors import nearest_hospitals, search_doctors
 from app.services.hospitals import hospital_rating
+from app.services.reviews import list_reviews
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -83,6 +85,38 @@ async def doctors(
         )
         for h in hits
     ]
+
+
+@router.get("/doctors/{doctor_id}/reviews", response_model=Page[ReviewOut])
+async def doctor_reviews(
+    doctor_id: int,
+    min_score: int | None = Query(default=None, ge=1, le=5),
+    has_comment: bool = Query(default=False),
+    sort: str = Query(default="recent", pattern="^(recent|oldest|score_desc|score_asc)$"),
+    page: Pagination = Depends(pagination),
+    db: AsyncSession = Depends(get_db),
+) -> Page[ReviewOut]:
+    reviews, total = await list_reviews(
+        db, doctor_id=doctor_id, min_score=min_score, has_comment=has_comment,
+        sort=sort, offset=page.offset, limit=page.limit,
+    )
+    return Page.build([ReviewOut(**r) for r in reviews], total, page.page, page.size)
+
+
+@router.get("/hospitals/{hospital_id}/reviews", response_model=Page[ReviewOut])
+async def hospital_reviews(
+    hospital_id: int,
+    min_score: int | None = Query(default=None, ge=1, le=5),
+    has_comment: bool = Query(default=False),
+    sort: str = Query(default="recent", pattern="^(recent|oldest|score_desc|score_asc)$"),
+    page: Pagination = Depends(pagination),
+    db: AsyncSession = Depends(get_db),
+) -> Page[ReviewOut]:
+    reviews, total = await list_reviews(
+        db, hospital_id=hospital_id, min_score=min_score, has_comment=has_comment,
+        sort=sort, offset=page.offset, limit=page.limit,
+    )
+    return Page.build([ReviewOut(**r) for r in reviews], total, page.page, page.size)
 
 
 @router.get("/specializations", response_model=list[str])
