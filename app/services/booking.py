@@ -131,6 +131,34 @@ async def patient_appointments(db: AsyncSession, patient: Patient) -> list[Appoi
     )
 
 
+async def booked_appointments_detailed(
+    db: AsyncSession, *, patient_id: int | None = None, doctor_id: int | None = None
+) -> list[dict]:
+    """Booked appointments joined with doctor + hospital info, for calendar export."""
+    from app.models import Hospital
+
+    stmt = (
+        select(
+            Appointment, Doctor.full_name, Hospital.name, Hospital.address, Doctor.room
+        )
+        .join(Doctor, Appointment.doctor_id == Doctor.id)
+        .join(Hospital, Appointment.hospital_id == Hospital.id)
+        .where(Appointment.status == AppointmentStatus.booked)
+    )
+    if patient_id is not None:
+        stmt = stmt.where(Appointment.patient_id == patient_id)
+    if doctor_id is not None:
+        stmt = stmt.where(Appointment.doctor_id == doctor_id)
+    rows = (await db.execute(stmt.order_by(Appointment.date, Appointment.time))).all()
+    return [
+        {
+            "id": a.id, "date": a.date, "time": a.time,
+            "doctor_name": doc, "hospital_name": hosp, "hospital_address": addr, "room": room,
+        }
+        for a, doc, hosp, addr, room in rows
+    ]
+
+
 async def complete_appointment(db: AsyncSession, appointment_id: int, doctor: Doctor) -> Appointment:
     """Doctor marks their own appointment as completed."""
     appt = await db.get(Appointment, appointment_id)

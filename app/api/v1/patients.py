@@ -6,10 +6,11 @@ from __future__ import annotations
 
 import datetime as dt
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_patient, get_current_user
+from app.core.export import appointments_to_ics
 from app.core.ratelimit import booking_rate_limit
 from app.db.session import get_db
 from app.models import Patient, User
@@ -74,6 +75,20 @@ async def my_appointments(
     db: AsyncSession = Depends(get_db),
 ) -> list[AppointmentOut]:
     return await booking.patient_appointments(db, patient)
+
+
+@router.get("/appointments/export.ics")
+async def export_my_appointments_ics(
+    patient: Patient = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Download the patient's booked appointments as an .ics calendar file."""
+    appts = await booking.booked_appointments_detailed(db, patient_id=patient.id)
+    return Response(
+        content=appointments_to_ics(appts),
+        media_type="text/calendar",
+        headers={"Content-Disposition": 'attachment; filename="my_appointments.ics"'},
+    )
 
 
 @router.post("/appointments/{appointment_id}/cancel", response_model=AppointmentOut)

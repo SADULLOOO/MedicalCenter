@@ -58,6 +58,27 @@ def build_ics(events: list[CalendarEvent], *, calendar_name: str = "Appointments
     return "\r\n".join(lines) + "\r\n"
 
 
+def appointments_to_ics(appointments: list[dict], *, duration_min: int = 30) -> str:
+    """Build a calendar from booked-appointment dicts (see booking service)."""
+    events: list[CalendarEvent] = []
+    for a in appointments:
+        start = dt.datetime.combine(a["date"], a["time"])
+        location = a["hospital_name"]
+        if a.get("hospital_address"):
+            location += f", {a['hospital_address']}"
+        if a.get("room"):
+            location += f" (room {a['room']})"
+        events.append(CalendarEvent(
+            uid=f"appointment-{a['id']}@medcenter.tj",
+            start=start,
+            end=start + dt.timedelta(minutes=duration_min),
+            summary=f"Appointment with {a['doctor_name']}",
+            location=location,
+            description=f"Medical appointment with {a['doctor_name']}.",
+        ))
+    return build_ics(events, calendar_name="Medical appointments")
+
+
 def build_csv(header: list[str], rows: list[list]) -> str:
     """Serialize rows into a CSV string."""
     buffer = io.StringIO()
