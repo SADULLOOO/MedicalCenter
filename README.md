@@ -99,6 +99,24 @@ Seeded: 3 approved hospitals (Dushanbe, Khujand, Bokhtar — real coordinates),
 
 Separation of duties: the admin **does not** manage schedules — owners do.
 
+## Reviews, analytics & exports
+
+Public reviews (read before booking), computed analytics for dashboards, and
+calendar/report exports:
+
+| Method | Path | Who | What |
+|--------|------|-----|------|
+| GET | `/public/doctors/{id}/reviews` | anyone | reviews for a doctor — filters `min_score`, `has_comment`, `sort`, paginated; reviewer names masked (`Aziz R.`) |
+| GET | `/public/hospitals/{id}/reviews` | anyone | reviews across a hospital's doctors |
+| GET | `/hospitals/mine/stats` | owner | dashboard: status funnel, completion rate, per-doctor load, 30-day booking trend |
+| GET | `/hospitals/mine/appointments/export.csv` | owner | appointments as CSV (patient data minimized) |
+| GET | `/admin/analytics` | admin | platform KPIs: totals, 30-day time series, top hospitals/specializations, rating distribution — feeds the future admin panel |
+| GET | `/patients/appointments/export.ics` | patient | own booked appointments as an iCalendar file |
+| GET | `/doctors/me/appointments/export.ics` | doctor | own booked appointments as an iCalendar file |
+
+All analytics are computed on the fly — nothing is denormalized, so numbers
+always match the operational data.
+
 ## AI chat (natural-language booking)
 
 `POST /api/v1/ai/chat` (patient-only) drives the tools with a Groq LLM
