@@ -40,8 +40,10 @@ from app.schemas.hospital import (
     ScheduleCreate,
     ScheduleOut,
 )
+from app.core.export import build_csv
 from app.core.security import hash_password
 from app.services import hospitals as hospital_service
+from app.services.analytics import hospital_stats
 from app.services.hospitals import ensure_approved
 
 router = APIRouter(prefix="/hospitals", tags=["hospital owner"])
@@ -321,3 +323,43 @@ async def my_rating(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     return await hospital_service.hospital_rating(db, hospital.id)
+
+
+@router.get("/mine/stats")
+async def my_stats(
+    hospital: Hospital = Depends(get_owner_hospital),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Dashboard stats for the owner's hospital (funnel, per-doctor load, trend)."""
+    return await hospital_stats(db, hospital.id)
+
+
+@router.get("/mine/appointments/export.csv")
+async def export_appointments_csv(
+    hospital: Hospital = Depends(get_owner_hospital),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Export the hospital's appointments as CSV (patient data minimized)."""
+    from app.models import Patient
+
+    rows = (
+        await db.execute(
+            select(Appointment, Doctor.full_name, User.full_name)
+            .join(Doctor, Appointment.doctor_id == Doctor.id)
+            .join(Patient, Appointment.patient_id == Patient.id)
+            .join(User, Patient.user_id == User.id)
+            .where(Appointment.hospital_id == hospital.id)
+            .order_by(Appointment.date, Appointment.time)
+        )
+    ).all()
+    csv_text = build_csv(
+        ["date", "time", "doctor", "patient", "status"],
+        [[a.date.isoformat(), a.time.strftime("%H:%M"), doc, pat,
+          a.status.value if hasattr(a.status, "value") else a.status]
+         for a, doc, pat in rows],
+    )
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="appointments.csv"'},
+    )
