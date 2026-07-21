@@ -24,6 +24,7 @@ from app.models import (
 from app.schemas.common import Page
 from app.schemas.hospital import DocumentOut, HospitalDecision, HospitalOwnerOut, SuspendRequest
 from app.services import hospitals as hospital_service
+from app.services.analytics import platform_analytics
 
 router = APIRouter(
     prefix="/admin", tags=["admin"], dependencies=[Depends(require_role(Role.admin))]
@@ -107,6 +108,12 @@ async def stats(db: AsyncSession = Depends(get_db)) -> dict:
         "appointments": await count(Appointment),
         "users": await count(User),
     }
+
+
+@router.get("/analytics")
+async def analytics(db: AsyncSession = Depends(get_db)) -> dict:
+    """Platform-wide KPIs, time series and top lists for the admin dashboard."""
+    return await platform_analytics(db)
 
 
 @router.get("/audit", response_model=None)
